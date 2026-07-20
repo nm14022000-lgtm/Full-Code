@@ -39,7 +39,10 @@
   .monitor{
     background:var(--panel); border:1px solid var(--line); border-radius:10px;
     padding:14px 16px; margin-bottom:16px;
+    max-height:0; opacity:0; padding-top:0; padding-bottom:0; overflow:hidden; border-width:0;
+    transition:max-height .5s ease, opacity .4s ease, padding .5s ease;
   }
+  .monitor.on{max-height:220px; opacity:1; padding-top:14px; padding-bottom:14px; border-width:1px;}
   .waveform{width:100%; height:54px; display:block;}
   .vitalsRow{display:grid; grid-template-columns:repeat(4,1fr); gap:10px; margin-top:10px;}
   .vital{
@@ -123,7 +126,7 @@
     <div class="status" id="dataStatus">connecting…</div>
   </div>
 
-  <div class="monitor">
+  <div class="monitor" id="monitor">
     <svg class="waveform" viewBox="0 0 600 54" preserveAspectRatio="none">
       <polyline id="ecgLine" fill="none" stroke="var(--hr)" stroke-width="2" points=""/>
     </svg>
@@ -192,6 +195,9 @@ const FALLBACK_CASE = {
   patientState: "distressed",
   baselineVitals: { hr: 128, bpSys: 88, bpDia: 58, spo2: 91, rr: 26 },
   instruments: [
+    { id: "vitalsMonitor", label: "Vital Signs Monitor", icon: "🖥️",
+      effect: { hr: 0, bpSys: 0, bpDia: 0, spo2: 0, rr: 0 },
+      reaction: null },
     { id: "ivFluid",   label: "IV Fluid (crystalloid)", icon: "💧",
       effect: { hr: -14, bpSys: +14, bpDia: +8, spo2: 0, rr: 0 },
       reaction: "Doctor, ektu bhalo lagche." },
@@ -250,7 +256,8 @@ function initCase() {
   renderInvestigations();
   el("iconLayer").innerHTML = "";
   el("invResult").classList.remove("show");
-  el("hintText").textContent = "Select an instrument to begin management.";
+  el("monitor").classList.remove("on");
+  el("hintText").textContent = "Attach a vital signs monitor to begin tracking this patient.";
   startNoTxWatch();
 }
 
@@ -288,6 +295,14 @@ function applyInstrument(ins) {
   if (chip.classList.contains("active")) return;
   chip.classList.add("active");
   chip.disabled = true;
+
+  if (ins.id === "vitalsMonitor") {
+    el("monitor").classList.add("on");
+    renderVitals(current, true);
+    addIcon(ins.icon);
+    el("hintText").textContent = "Monitor attached — vitals now visible. Select further management.";
+    return;
+  }
 
   const target = {
     hr: current.hr + (ins.effect.hr || 0),
